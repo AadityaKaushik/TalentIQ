@@ -1,16 +1,18 @@
 import json
 import re
-import google.generativeai as genai
+from huggingface_hub import InferenceClient
 
 
 def match_candidate_to_job(
     candidate_profile: dict,
     job_description: str,
     normalized_skills: dict,
-    gemini_api_key: str
+    hf_api_key: str
 ) -> dict:
-    genai.configure(api_key=gemini_api_key)
-    model = genai.GenerativeModel("gemini-1.5-flash")
+    client = InferenceClient(
+        model="meta-llama/Llama-3.3-70B-Instruct",
+        token=hf_api_key
+    )
 
     name = candidate_profile.get("name", "Candidate")
     skills = normalized_skills.get("normalized_skills", [])
@@ -65,8 +67,11 @@ Scoring rules:
 - Consider experience depth, not just skill presence
 - Return only JSON, no explanation:"""
 
-    response = model.generate_content(prompt)
-    response_text = response.text.strip()
+    response = client.chat_completion(
+        messages=[{"role": "user", "content": prompt}],
+        max_tokens=1024,
+    )
+    response_text = response.choices[0].message.content.strip()
     response_text = re.sub(r"```json\s*", "", response_text)
     response_text = re.sub(r"```\s*", "", response_text)
     response_text = response_text.strip()

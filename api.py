@@ -25,7 +25,7 @@ app.add_middleware(
 UPLOAD_DIR = Path("uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
 DB_PATH = "talentiq.db"
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+HF_API_KEY = os.environ.get("HF_API_KEY", "")
 
 
 def init_db():
@@ -107,9 +107,9 @@ async def parse_single_resume(
     job_description: str = Form(...),
     api_key: str = Form(default="")
 ):
-    gemini_key = api_key or GEMINI_API_KEY
-    if not gemini_key:
-        raise HTTPException(status_code=400, detail="Gemini API key required")
+    hf_key = api_key or HF_API_KEY
+    if not hf_key:
+        raise HTTPException(status_code=400, detail="HuggingFace API key required")
 
     allowed = [".pdf", ".docx", ".txt"]
     suffix = Path(file.filename).suffix.lower()
@@ -129,7 +129,13 @@ async def parse_single_resume(
     conn.commit()
     conn.close()
 
-    result = run_pipeline(str(file_path), job_description, gemini_key, file_id)
+    result = run_pipeline(str(file_path), job_description, hf_key, file_id)
+
+    print(f"\n[TalentIQ] Pipeline status: {result['status']}")
+    if result.get('error'):
+        print(f"[TalentIQ] Error: {result['error']}")
+    for stage_name, stage_data in result.get('stages', {}).items():
+        print(f"[TalentIQ]   {stage_name}: {stage_data.get('status', 'unknown')}")
 
     if result.get("final"):
         result["final"]["job_id"] = job_id
@@ -150,9 +156,9 @@ async def parse_batch_resumes(
     job_description: str = Form(...),
     api_key: str = Form(default="")
 ):
-    gemini_key = api_key or GEMINI_API_KEY
-    if not gemini_key:
-        raise HTTPException(status_code=400, detail="Gemini API key required")
+    hf_key = api_key or HF_API_KEY
+    if not hf_key:
+        raise HTTPException(status_code=400, detail="HuggingFace API key required")
 
     if len(files) > 20:
         raise HTTPException(status_code=400, detail="Max 20 resumes per batch")
@@ -174,7 +180,7 @@ async def parse_batch_resumes(
             f.write(content)
         file_paths.append(str(file_path))
 
-    batch_result = run_batch_pipeline(file_paths, job_description, gemini_key)
+    batch_result = run_batch_pipeline(file_paths, job_description, hf_key)
 
     for candidate in batch_result.get("ranked_candidates", []):
         candidate["job_id"] = job_id

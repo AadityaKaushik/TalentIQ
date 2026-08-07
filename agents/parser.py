@@ -1,6 +1,6 @@
 import json
 import re
-import google.generativeai as genai
+from huggingface_hub import InferenceClient
 from pathlib import Path
 
 try:
@@ -46,9 +46,11 @@ def extract_text_from_file(file_path: str) -> str:
         raise ValueError(f"Unsupported file type: {suffix}. Supported: PDF, DOCX, TXT")
 
 
-def parse_resume(file_path: str, gemini_api_key: str) -> dict:
-    genai.configure(api_key=gemini_api_key)
-    model = genai.GenerativeModel("gemini-1.5-flash")
+def parse_resume(file_path: str, hf_api_key: str) -> dict:
+    client = InferenceClient(
+        model="meta-llama/Llama-3.3-70B-Instruct",
+        token=hf_api_key
+    )
 
     raw_text = extract_text_from_file(file_path)
 
@@ -97,8 +99,11 @@ Return ONLY a valid JSON object with exactly this structure — no explanation, 
 Resume text:
 {raw_text[:4000]}"""
 
-    response = model.generate_content(prompt)
-    response_text = response.text.strip()
+    response = client.chat_completion(
+        messages=[{"role": "user", "content": prompt}],
+        max_tokens=1500,
+    )
+    response_text = response.choices[0].message.content.strip()
 
     response_text = re.sub(r"```json\s*", "", response_text)
     response_text = re.sub(r"```\s*", "", response_text)

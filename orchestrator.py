@@ -7,7 +7,7 @@ from agents.matcher import match_candidate_to_job
 def run_pipeline(
     file_path: str,
     job_description: str,
-    gemini_api_key: str,
+    hf_api_key: str,
     candidate_id: str = None
 ) -> dict:
     result = {
@@ -23,7 +23,7 @@ def run_pipeline(
 
     # Stage 1 — Parse
     try:
-        parsed = parse_resume(file_path, gemini_api_key)
+        parsed = parse_resume(file_path, hf_api_key)
         if "error" in parsed:
             result["status"] = "partial"
             result["error"] = f"Parsing issue: {parsed['error']}"
@@ -45,7 +45,7 @@ def run_pipeline(
             raw_skills += proj.get("technologies", [])
 
         raw_skills = list(set(raw_skills))
-        normalized = normalize_skills(raw_skills, gemini_api_key)
+        normalized = normalize_skills(raw_skills, hf_api_key)
         result["stages"]["normalization"] = {"status": "success", "data": normalized}
     except Exception as e:
         result["status"] = "partial"
@@ -56,7 +56,7 @@ def run_pipeline(
     # Stage 3 — Match
     try:
         match_result = match_candidate_to_job(
-            parsed, job_description, normalized, gemini_api_key
+            parsed, job_description, normalized, hf_api_key
         )
         result["stages"]["matching"] = {"status": "success", "data": match_result}
     except Exception as e:
@@ -94,12 +94,12 @@ def run_pipeline(
 def run_batch_pipeline(
     file_paths: list[str],
     job_description: str,
-    gemini_api_key: str
+    hf_api_key: str
 ) -> dict:
     results = []
     for i, file_path in enumerate(file_paths):
         candidate_id = f"cand_{i+1:03d}"
-        result = run_pipeline(file_path, job_description, gemini_api_key, candidate_id)
+        result = run_pipeline(file_path, job_description, hf_api_key, candidate_id)
         if result.get("final"):
             results.append(result["final"])
 

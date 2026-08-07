@@ -137,8 +137,8 @@
 
     <div class="input-row" style="margin-top:1rem">
       <div>
-        <label>Gemini API Key</label>
-        <input type="password" id="api-key" placeholder="AIza...">
+        <label>HuggingFace API Key</label>
+        <input type="password" id="api-key" placeholder="hf_...">
       </div>
       <div style="display:flex;align-items:flex-end">
         <button class="btn btn-primary" id="analyze-btn" onclick="analyze()" style="width:100%">Analyze Resumes</button>
@@ -228,7 +228,7 @@ async function analyze() {
 
   if (!selectedFiles.length) return showError('Please upload at least one resume.')
   if (!jobDesc) return showError('Please enter a job description.')
-  if (!apiKey) return showError('Please enter your Gemini API key.')
+  if (!apiKey) return showError('Please enter your HuggingFace API key.')
 
   document.getElementById('error-box').innerHTML = ''
   document.getElementById('analyze-btn').disabled = true
@@ -246,8 +246,11 @@ async function analyze() {
       formData.append('api_key', apiKey)
 
       const res = await fetch('/api/v1/parse', { method: 'POST', body: formData })
-      const data = await res.json()
+      const text = await res.text()
+      let data
+      try { data = JSON.parse(text) } catch { throw new Error(text || `Server returned status ${res.status} with no body`) }
       if (!res.ok) throw new Error(data.detail || 'Processing failed')
+      if (data.error) throw new Error(data.error)
       if (data.candidate) candidates = [{ ...data.candidate, rank: 1 }]
     } else {
       document.getElementById('loading-text').textContent = `Processing ${selectedFiles.length} resumes...`
@@ -257,7 +260,9 @@ async function analyze() {
       formData.append('api_key', apiKey)
 
       const res = await fetch('/api/v1/parse/batch', { method: 'POST', body: formData })
-      const data = await res.json()
+      const text = await res.text()
+      let data
+      try { data = JSON.parse(text) } catch { throw new Error(text || `Server returned status ${res.status} with no body`) }
       if (!res.ok) throw new Error(data.detail || 'Batch processing failed')
       candidates = data.ranked_candidates || []
     }
